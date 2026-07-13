@@ -29,13 +29,17 @@ extern "C" {
 #include "main.h"
 
 /* USER CODE BEGIN Includes */
+#include "Command.h"
+
 #define CMD_LINE_SIZE 64
 
-static char cmd_line[CMD_LINE_SIZE];
-static uint16_t cmd_index = 0;
+extern char cmd_line[CMD_LINE_SIZE];
+extern uint16_t cmd_index;
 /* USER CODE END Includes */
 
 extern UART_HandleTypeDef huart1;
+
+extern UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN Private defines */
 void UART_HandleLine(char *Line);
@@ -43,9 +47,43 @@ void UART_ParaData(uint8_t *Data, uint16_t len);
 /* USER CODE END Private defines */
 
 void MX_USART1_UART_Init(void);
+void MX_USART2_UART_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 void USART_Send(uint8_t *Buff, uint32_t Size);
+void FPGA_Send_FreqWord(uint32_t word);
+void FPGA_Send_FreqHz(uint32_t hz);
+void FPGA_Set_AmpPermille(uint16_t permille);
+
+#define hz(x)  FPGA_Send_FreqHz((uint32_t)((float)(x) + 0.5f))                                  
+#define khz(x) FPGA_Send_FreqHz((uint32_t)((float)(x) * 1000.0f + 0.5f))                        
+#define mhz(x) FPGA_Send_FreqHz((uint32_t)((float)(x) * 1000000.0f + 0.5f))
+	
+typedef enum {
+	Freq5Plus = 1,
+	Freq5Minus,
+	Freq10Plus,
+	Freq10Minus,
+	Freq100Plus,
+	Freq100Minus,
+	Freq200Plus,
+	Freq200Minus,
+	Freq1000Plus,
+	Freq1000Minus,
+	Freq50000Plus,
+	Freq50000Minus,
+	AmpPlus,
+	AmpMinus,
+	AmpPlus1,
+	AmpMinus1,
+	Base3,
+	Base4_StepPlus,
+	Base4_StepMinus,
+	Study_Button
+}Commandtypdef;
+
+extern volatile Commandtypdef Command;
+
 /* USER CODE END Prototypes */
 
 #ifdef __cplusplus

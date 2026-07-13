@@ -34,7 +34,7 @@
 #include "AD9833.h"
 #include "My_Math.h"
 #include "LMS.h"
-#include "PID.h"
+#include "Command.h"
 
 /* USER CODE END Includes */
 
@@ -79,13 +79,16 @@ float ADC2_FFTIN[Double_size] = {0};
 float ADC2_FFTOUT[Half_size] = {0};
 float ADC2_Amp[Sweep_Num - 1] = {0};		//ADC2扫频各个频率分量的幅值
 
-PID_t Base1_Require = {
-	.Kp = 0,
-	.Ki = 0,
-	.Kd = 0,
-};
+/*串口命令参数*/
+uint32_t FPGA_Freq = 0;
+float32_t AMP_Step = 429 / 10;		//步进0.1V
+float32_t AMP_Step1 = 429;			//步进1V
+float32_t AMP_Volatge = 0.0f;
+uint16_t FPGA_AMP = 0;
 
-uint16_t maxindex1 = 0;					//测试变量
+
+//测试变量
+uint16_t maxindex1 = 0;					
 float maxamp1 = 0;
 uint16_t maxindex2 = 0;
 float maxamp2 = 0;
@@ -93,6 +96,7 @@ uint16_t FREQ1;
 uint16_t FREQ2;
 float AMP1;
 float AMP2;
+
 
 /* USER CODE END PV */
 
@@ -106,7 +110,6 @@ static void MPU_Config(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-static uint8_t Flag = 0;
 
 FilterType_t Filter_Learn(void);
 /* USER CODE END 0 */
@@ -154,15 +157,14 @@ int main(void)
   MX_SPI3_Init();
   MX_ADC2_Init();
   MX_DAC1_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   arm_cfft_init_f32(&cfft_handler, Sample_Size);
   arm_cfft_init_f32(&cfft_handler_512, Sample_Size / 2);
-  
   AD98331_Init();
   AD98332_Init();
   
-  PID_Init(&Base1_Require);
-    
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -170,79 +172,18 @@ int main(void)
   HAL_UARTEx_ReceiveToIdle_DMA(&huart1, USART1_RxBuff, USART1_Rx_DMA_Size);
   __HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
   
-//  AD98332_SetFrequencyQuick(1000, AD9833_OUT_SINUS);
-//  HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 400);
-//  HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
-//  HAL_ADC_Start_DMA(&hadc1, (uint32_t *)ADC1_Buff, Sample_Size);
-//  HAL_ADC_Start_DMA(&hadc2, (uint32_t *)ADC2_Buff, Sample_Size);
-//  HAL_TIM_Base_Start(&htim3);
-
-  uint8_t Type = Math_JudegeFilter();
+//  FPGA_Set_AmpPermille(200);
+//  uint8_t Type = Math_JudegeFilter();
+  AD98332_SetFrequencyQuick(100000, AD9833_OUT_SINUS);
 
   while (1)
   {
-//	  if (adc1_done == 1  && adc2_done == 1)
-//	  {
-//		  HAL_TIM_Base_Stop(&htim3);
-//		  
-//		  adc1_done = 0;
-//		  adc2_done = 0;		  		  
-//		  
-//		  
-//		  Math_PreFFT(ADC1_Buff, ADC1_FFTIN, Sample_Size);
-//		  Math_PreFFT(ADC2_Buff, ADC2_FFTIN, Sample_Size);
-//		  
-//		  arm_cfft_f32(&cfft_handler, ADC1_FFTIN, 0, 1);
-//		  arm_cfft_f32(&cfft_handler, ADC2_FFTIN, 0, 1);
-//		  
-//		  arm_cmplx_mag_f32(ADC1_FFTIN, ADC1_FFTOUT, Sample_Size / 2);
-//		  arm_cmplx_mag_f32(ADC2_FFTIN, ADC2_FFTOUT, Sample_Size / 2);
-//  
-//		  
-//		  maxindex1 = 0;
-//		  maxamp1 = 0;
-//		  maxindex2 = 0;
-//		  maxamp2 = 0;
-//		  
-//		  for (uint16_t i = 1; i < Sample_Size / 2; i ++)
-//		  {
-//			  if (ADC1_FFTOUT[i] > maxamp1){
-//				  maxamp1 = ADC1_FFTOUT[i];
-//				  maxindex1 = i;
-//			  }
-//			  if (ADC2_FFTOUT[i] > maxamp2){
-//				  maxamp2 = ADC2_FFTOUT[i];
-//				  maxindex2 = i;
-//			  }
-//			  printf("%f,%f\r\n", ADC1_FFTOUT[i], ADC2_FFTOUT[i]);
-//		  }
-//		  FREQ1 = 1024000 * maxindex1 / Sample_Size;
-//		  FREQ2 = 1024000 * maxindex2 / Sample_Size;
-//		  AMP1 = 4.0f * ADC1_FFTOUT[maxindex1] / Sample_Size;
-//		  AMP2 = 4.0f * ADC2_FFTOUT[maxindex2] / Sample_Size;
-//	  	    
-//		  if (!Flag)
-//		  {
-//			  Flag ++;
-//			  float Value = (400.0f * log10(2.0f / AMP2) + 150.0f) / 3300.0f * 4095.0f;
-//			  HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_1, DAC_ALIGN_12B_R, Value);
-//			  HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
-//		  }
-////		  float Error_Voltage = AMP2 - 2.0f;
-////		  Base1_Require.Actual = Error_Voltage;
-////		  PID_Update(&Base1_Require);
-////		  
-////		  HAL_DAC_Stop(&hdac1, DAC_CHANNEL_1);
-////		  HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_1, DAC_ALIGN_12B_R, Base1_Require.Out);
-////		  HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
-//		  
-//		  HAL_ADC_Start_DMA(&hadc1, (uint32_t *)ADC1_Buff, Sample_Size);
-//		  HAL_ADC_Start_DMA(&hadc2, (uint32_t *)ADC2_Buff, Sample_Size);
-//		  HAL_TIM_Base_Start(&htim3);
-//	  }
+	  Command_Execute();
+	  Command_Study();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+
   }
   /* USER CODE END 3 */
 }
@@ -343,14 +284,26 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 
 void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
 {
-	if (hadc == &hadc1){	
-		adc1_done = 1;
+	/*
+	 * 扫频采样时，任一路DMA完成就立即停止TIM3，防止DMA已满后ADC继续被触发。
+	 * 最后一次同步转换已经同时送入两路ADC，因此不会截断另一路的最后一个样点。
+	 */
+
+	if (hadc == &hadc1)
+	{
+		adc1_done = 1U;
 	}
-	if (hadc == &hadc2){
-		adc2_done = 1;
+
+	if (hadc == &hadc2)
+	{
+		adc2_done = 1U;
 	}
 }
 
+/*
+ * ADC或DMA发生错误时只在中断中锁存错误码；
+ * Math_JudegeFilter()的等待循环负责停止外设并返回对应状态。
+ */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
 	if (huart == &huart1)

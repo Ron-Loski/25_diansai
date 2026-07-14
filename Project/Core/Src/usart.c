@@ -290,6 +290,8 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 
 uint8_t Ack = 0;
 volatile Commandtypdef Command;
+FPGA_Waveform_t FPGA_Waveform = FPGA_WAVE_SINE;
+uint8_t FPGA_DutyPercent = 50U;
 
 void UART_HandleLine(char *Line)
 {
@@ -371,5 +373,33 @@ void FPGA_Set_AmpPermille(uint16_t permille)
 	
 	amp = ((uint32_t)permille * 1024U + 500U) / 1000U;
 	FPGA_Send_Cmd(0x03, amp);
+}
+
+void FPGA_Set_Waveform(FPGA_Waveform_t waveform)
+{
+	if (waveform > FPGA_WAVE_RECTANGLE)
+	{
+		return;
+	}
+
+	FPGA_Waveform = waveform;
+	FPGA_Send_Cmd(0x04, (uint32_t)waveform);
+}
+
+void FPGA_Set_DutyPercent(uint8_t percent)
+{
+	if (percent < 10U)
+	{
+		percent = 10U;
+	}
+	else if (percent > 50U)
+	{
+		percent = 50U;
+	}
+
+	/* Quantize to the nearest 5%; ties cannot occur with integer percent. */
+	percent = (uint8_t)(((uint16_t)percent + 2U) / 5U * 5U);
+	FPGA_DutyPercent = percent;
+	FPGA_Send_Cmd(0x05, (uint32_t)percent);
 }
 /* USER CODE END 1 */

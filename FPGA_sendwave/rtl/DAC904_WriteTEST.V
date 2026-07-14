@@ -53,7 +53,23 @@ module DAC904_WriteTEST(
 	reg [31:0] phase_step_ctrl;
 	reg wave_enable_ctrl;
 	reg [10:0] amp_scale_ctrl;
+	reg [1:0] wave_type_ctrl;
+	reg [13:0] rect_rise_addr_ctrl;
 	reg ctrl_update_toggle;
+
+	wire waveform_cmd_accepted;
+	wire [1:0] next_wave_type;
+	wire [13:0] next_rect_rise_addr;
+
+	WaveformCommandDecoder U5_WaveformCommandDecoder(
+		.command                ( uart_cmd ),
+		.data                   ( uart_data ),
+		.current_wave_type      ( wave_type_ctrl ),
+		.current_rect_rise_addr ( rect_rise_addr_ctrl ),
+		.command_accepted       ( waveform_cmd_accepted ),
+		.next_wave_type         ( next_wave_type ),
+		.next_rect_rise_addr    ( next_rect_rise_addr )
+		);
 
 	// Calibrated from the scope: scale 209 measured about 1.05Vpp.
 	// Scope-calibrated default: scale 204 gives about 1.00Vpp. The
@@ -80,6 +96,8 @@ module DAC904_WriteTEST(
 			phase_step_ctrl <= freCtrlWord_100k;
 			wave_enable_ctrl <= 1'b1;
 			amp_scale_ctrl <= AMP_SCALE_DEFAULT;
+			wave_type_ctrl <= 2'd2;
+			rect_rise_addr_ctrl <= 14'd8192;
 			ctrl_update_toggle <= 1'b0;
 		end
 		else if (uart_rx_done) begin
@@ -138,6 +156,11 @@ module DAC904_WriteTEST(
 								amp_scale_ctrl <= amp_scale_mapped;
 							ctrl_update_toggle <= ~ctrl_update_toggle;
 						end
+						else if (waveform_cmd_accepted) begin
+							wave_type_ctrl <= next_wave_type;
+							rect_rise_addr_ctrl <= next_rect_rise_addr;
+							ctrl_update_toggle <= ~ctrl_update_toggle;
+						end
 					end
 					uart_frame_index <= 3'd0;
 				end
@@ -153,6 +176,8 @@ module DAC904_WriteTEST(
 	reg [31:0] phase_step_dds;
 	reg wave_enable_dds;
 	reg [10:0] amp_scale_dds;
+	reg [1:0] wave_type_dds;
+	reg [13:0] rect_rise_addr_dds;
 	reg signed [17:0] unipolar_bias_dds;
 
 	always @(posedge pll_165M or negedge rstn) begin
@@ -161,6 +186,8 @@ module DAC904_WriteTEST(
 			phase_step_dds <= freCtrlWord_100k;
 			wave_enable_dds <= 1'b1;
 			amp_scale_dds <= AMP_SCALE_DEFAULT;
+			wave_type_dds <= 2'd2;
+			rect_rise_addr_dds <= 14'd8192;
 			unipolar_bias_dds <= 18'sd8192
 				+ 18'sd1632
 				+ UNIPOLAR_GUARD_CODE;
@@ -179,12 +206,15 @@ module DAC904_WriteTEST(
 				phase_step_dds <= phase_step_ctrl;
 				wave_enable_dds <= wave_enable_ctrl;
 				amp_scale_dds <= amp_scale_ctrl;
+				wave_type_dds <= wave_type_ctrl;
+				rect_rise_addr_dds <= rect_rise_addr_ctrl;
 			end
 		end
 	end
 
 	wire [13:0] romAddr;
-	wire [13:0] dacData;
+	wire [13:0] sineData;
+	wire [13:0] waveformData;
 
 	PhaseAccumulator U1_PhaseAccumulator(
 	   .CLK      ( pll_165M ),
@@ -196,7 +226,17 @@ module DAC904_WriteTEST(
 	rom_14B_Sin	U2_rom_14B_Sin(
 		.address ( romAddr ),
 		.clock   ( pll_165M ),
-		.q       ( dacData )
+		.q       ( sineData )
+		);
+
+	WaveformGenerator U6_WaveformGenerator(
+		.clk            ( pll_165M ),
+		.rstn           ( rstn ),
+		.phase_addr     ( romAddr ),
+		.sine_data      ( sineData ),
+		.wave_type      ( wave_type_dds ),
+		.rect_rise_addr ( rect_rise_addr_dds ),
+		.wave_data      ( waveformData )
 		);
 
 	assign clk_driver = pll_165M;
@@ -218,7 +258,7 @@ module DAC904_WriteTEST(
 			dacAmpData <= 14'd8192;
 		end
 		else begin
-			dac_centered_reg <= $signed({1'b0, dacData}) - 15'sd8192;
+			dac_centered_reg <= $signed({1'b0, waveformData}) - 15'sd8192;
 			dac_mult_reg <= dac_centered_reg * $signed({1'b0, amp_scale_dds});
 			dac_scaled_reg <= dac_mult_reg[26:10];
 			dac_offset_reg <= $signed({dac_scaled_reg[16], dac_scaled_reg})

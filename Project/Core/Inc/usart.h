@@ -55,6 +55,18 @@ void FPGA_Send_FreqWord(uint32_t word);
 void FPGA_Send_FreqHz(uint32_t hz);
 void FPGA_Set_AmpPermille(uint16_t permille);
 
+typedef enum {
+	FPGA_WAVE_SINE = 0,
+	FPGA_WAVE_TRIANGLE,
+	FPGA_WAVE_RECTANGLE
+} FPGA_Waveform_t;
+
+void FPGA_Set_Waveform(FPGA_Waveform_t waveform);
+void FPGA_Set_DutyPercent(uint8_t percent);
+
+extern FPGA_Waveform_t FPGA_Waveform;
+extern uint8_t FPGA_DutyPercent;
+
 #define hz(x)  FPGA_Send_FreqHz((uint32_t)((float)(x) + 0.5f))                                  
 #define khz(x) FPGA_Send_FreqHz((uint32_t)((float)(x) * 1000.0f + 0.5f))                        
 #define mhz(x) FPGA_Send_FreqHz((uint32_t)((float)(x) * 1000000.0f + 0.5f))
@@ -79,7 +91,12 @@ typedef enum {
 	Base3,
 	Base4_StepPlus,
 	Base4_StepMinus,
-	Study_Button
+	Study_Button,
+	WaveSine,
+	WaveTriangle,
+	WaveRectangle,
+	DutyPlus,
+	DutyMinus
 }Commandtypdef;
 
 extern volatile Commandtypdef Command;

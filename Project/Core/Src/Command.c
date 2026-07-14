@@ -82,6 +82,26 @@ void Command_Judege(char *Line)
 	{
 		Command = Study_Button;
 	}
+	if (strcmp(Line, "WaveSine") == 0)
+	{
+		Command = WaveSine;
+	}
+	if (strcmp(Line, "WaveTriangle") == 0)
+	{
+		Command = WaveTriangle;
+	}
+	if (strcmp(Line, "WaveRectangle") == 0)
+	{
+		Command = WaveRectangle;
+	}
+	if (strcmp(Line, "DutyPlus") == 0)
+	{
+		Command = DutyPlus;
+	}
+	if (strcmp(Line, "DutyMinus") == 0)
+	{
+		Command = DutyMinus;
+	}
 }
 
 
@@ -281,6 +301,32 @@ void Command_Execute(void)
 		  FPGA_AMP -= AMP_Step1;
 		  AMP_Volatge -= 0.1f;
 		  FPGA_Set_AmpPermille(FPGA_AMP);
+		  Command = 0;
+	  }
+	  if (Command == WaveSine){
+		  FPGA_Set_Waveform(FPGA_WAVE_SINE);
+		  Command = 0;
+	  }
+	  if (Command == WaveTriangle){
+		  FPGA_Set_Waveform(FPGA_WAVE_TRIANGLE);
+		  Command = 0;
+	  }
+	  if (Command == WaveRectangle){
+		  FPGA_Set_Waveform(FPGA_WAVE_RECTANGLE);
+		  Command = 0;
+	  }
+	  if (Command == DutyPlus){
+		  if (FPGA_DutyPercent < 50U)
+		  {
+			  FPGA_Set_DutyPercent((uint8_t)(FPGA_DutyPercent + 5U));
+		  }
+		  Command = 0;
+	  }
+	  if (Command == DutyMinus){
+		  if (FPGA_DutyPercent > 10U)
+		  {
+			  FPGA_Set_DutyPercent((uint8_t)(FPGA_DutyPercent - 5U));
+		  }
 		  Command = 0;
 	  }
 }

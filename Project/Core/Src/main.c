@@ -163,6 +163,8 @@ int main(void)
   arm_cfft_init_f32(&cfft_handler_512, Sample_Size / 2);
   AD98331_Init();
   AD98332_Init();
+  FPGA_Set_Waveform(FPGA_WAVE_SINE);
+  FPGA_Set_DutyPercent(50U);
   
 
   /* USER CODE END 2 */

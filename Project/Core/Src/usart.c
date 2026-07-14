@@ -24,13 +24,26 @@
 #include <stdio.h>
 #include <string.h>
 
+#define USART1_TX_QUEUE_SIZE 8192U
+
 char cmd_line[CMD_LINE_SIZE];
 uint16_t cmd_index = 0;
+static uint8_t USART1_RxBuff[USART1_RX_DMA_SIZE];
+static uint8_t USART1_TxQueue[USART1_TX_QUEUE_SIZE]
+  __attribute__((section("DMA_RAM"), aligned(32)));
+static volatile uint8_t USART1_RxRestartPending = 0U;
+static uint32_t USART1_RxLastRestartTick = 0U;
+static volatile uint16_t USART1_TxHead = 0U;
+static volatile uint16_t USART1_TxTail = 0U;
+static volatile uint16_t USART1_TxActiveLength = 0U;
+static volatile uint8_t USART1_TxBusy = 0U;
+USART1_CommandRxStatus_t USART1_CommandRxStatus = {0};
 /* USER CODE END 0 */
 
 UART_HandleTypeDef huart1;
 UART_HandleTypeDef huart2;
 DMA_HandleTypeDef hdma_usart1_rx;
+DMA_HandleTypeDef hdma_usart1_tx;
 
 /* USART1 init function */
 
@@ -67,7 +80,7 @@ void MX_USART1_UART_Init(void)
   {
     Error_Handler();
   }
-  if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
+  if (HAL_UARTEx_EnableFifoMode(&huart1) != HAL_OK)
   {
     Error_Handler();
   }
@@ -183,6 +196,24 @@ void HAL_UART_MspInit(UART_HandleTypeDef* uartHandle)
 
     __HAL_LINKDMA(uartHandle,hdmarx,hdma_usart1_rx);
 
+    /* USART1_TX Init */
+    hdma_usart1_tx.Instance = DMA1_Stream4;
+    hdma_usart1_tx.Init.Request = DMA_REQUEST_USART1_TX;
+    hdma_usart1_tx.Init.Direction = DMA_MEMORY_TO_PERIPH;
+    hdma_usart1_tx.Init.PeriphInc = DMA_PINC_DISABLE;
+    hdma_usart1_tx.Init.MemInc = DMA_MINC_ENABLE;
+    hdma_usart1_tx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
+    hdma_usart1_tx.Init.MemDataAlignment = DMA_MDATAALIGN_BYTE;
+    hdma_usart1_tx.Init.Mode = DMA_NORMAL;
+    hdma_usart1_tx.Init.Priority = DMA_PRIORITY_MEDIUM;
+    hdma_usart1_tx.Init.FIFOMode = DMA_FIFOMODE_DISABLE;
+    if (HAL_DMA_Init(&hdma_usart1_tx) != HAL_OK)
+    {
+      Error_Handler();
+    }
+
+    __HAL_LINKDMA(uartHandle,hdmatx,hdma_usart1_tx);
+
     /* USART1 interrupt Init */
     HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);
     HAL_NVIC_EnableIRQ(USART1_IRQn);
@@ -255,6 +286,7 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef* uartHandle)
 
     /* USART1 DMA DeInit */
     HAL_DMA_DeInit(uartHandle->hdmarx);
+    HAL_DMA_DeInit(uartHandle->hdmatx);
 
     /* USART1 interrupt Deinit */
     HAL_NVIC_DisableIRQ(USART1_IRQn);
@@ -301,16 +333,17 @@ void UART_ParaData(uint8_t *Data, uint16_t len)
 	for (uint16_t i = 0; i < len; i ++)
 	{
 		char ch = (char)Data[i];
-		if (ch == '\n')
+		if ((ch == '\n') || (ch == '\r'))
 		{
-			cmd_line[cmd_index] = '\0';
-			
-			UART_HandleLine(cmd_line);
-			cmd_index = 0;
-		}
-		else if (ch == '\r')
-		{
-			
+			/* Accept CR, LF and CRLF.  The second byte of CRLF sees an empty
+			 * line and is ignored, so one terminal command produces one event. */
+			if (cmd_index != 0U)
+			{
+				cmd_line[cmd_index] = '\0';
+				UART_HandleLine(cmd_line);
+				USART1_CommandRxStatus.LineCount++;
+				cmd_index = 0U;
+			}
 		}
 		else
 		{
@@ -327,14 +360,183 @@ void UART_ParaData(uint8_t *Data, uint16_t len)
 	}
 }  
 
+static HAL_StatusTypeDef USART1_CommandRx_Start(void)
+{
+	HAL_StatusTypeDef status;
+
+	status = HAL_UARTEx_ReceiveToIdle_DMA(&huart1, USART1_RxBuff,
+									 USART1_RX_DMA_SIZE);
+	if (status == HAL_OK)
+	{
+		__HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
+		USART1_RxRestartPending = 0U;
+	}
+	else
+	{
+		USART1_CommandRxStatus.RestartFailureCount++;
+		USART1_RxRestartPending = 1U;
+	}
+
+	USART1_RxLastRestartTick = HAL_GetTick();
+	return status;
+}
+
+void USART1_CommandRx_Init(void)
+{
+	USART1_AsyncTx_Init();
+	memset(USART1_RxBuff, 0, sizeof(USART1_RxBuff));
+	memset(cmd_line, 0, sizeof(cmd_line));
+	cmd_index = 0U;
+	USART1_RxRestartPending = 1U;
+	(void)USART1_CommandRx_Start();
+}
+
+static void USART1_AsyncTx_Kick(void)
+{
+	uint16_t length;
+
+	if ((USART1_TxBusy != 0U) || (USART1_TxHead == USART1_TxTail))
+	{
+		return;
+	}
+
+	if (USART1_TxHead > USART1_TxTail)
+	{
+		length = USART1_TxHead - USART1_TxTail;
+	}
+	else
+	{
+		length = USART1_TX_QUEUE_SIZE - USART1_TxTail;
+	}
+
+	USART1_TxActiveLength = length;
+	USART1_TxBusy = 1U;
+	if (HAL_UART_Transmit_DMA(&huart1, &USART1_TxQueue[USART1_TxTail],
+							  length) != HAL_OK)
+	{
+		USART1_TxBusy = 0U;
+		USART1_TxActiveLength = 0U;
+		USART1_CommandRxStatus.TxDmaErrorCount++;
+	}
+}
+
+void USART1_AsyncTx_Init(void)
+{
+	USART1_TxHead = 0U;
+	USART1_TxTail = 0U;
+	USART1_TxActiveLength = 0U;
+	USART1_TxBusy = 0U;
+	memset(USART1_TxQueue, 0, sizeof(USART1_TxQueue));
+}
+
+void USART1_AsyncTx_Write(const uint8_t *Data, uint32_t Size)
+{
+	uint32_t i;
+
+	for (i = 0U; i < Size; i++)
+	{
+		uint16_t nextHead = (uint16_t)(USART1_TxHead + 1U);
+		if (nextHead >= USART1_TX_QUEUE_SIZE)
+		{
+			nextHead = 0U;
+		}
+
+		if (nextHead == USART1_TxTail)
+		{
+			/* Diagnostics must never stall the realtime sample path.  If an
+			 * unusually large report fills the queue, drop the remaining bytes
+			 * and expose the count in EmulateStatus. */
+			USART1_CommandRxStatus.TxDroppedByteCount += Size - i;
+			break;
+		}
+
+		USART1_TxQueue[USART1_TxHead] = Data[i];
+		USART1_TxHead = nextHead;
+	}
+
+	USART1_AsyncTx_Kick();
+}
+
+void USART1_AsyncTx_Complete(void)
+{
+	uint16_t tail = (uint16_t)(USART1_TxTail + USART1_TxActiveLength);
+
+	if (tail >= USART1_TX_QUEUE_SIZE)
+	{
+		tail -= USART1_TX_QUEUE_SIZE;
+	}
+	USART1_TxTail = tail;
+	USART1_TxActiveLength = 0U;
+	USART1_TxBusy = 0U;
+	USART1_AsyncTx_Kick();
+}
+
+void USART1_AsyncTx_Error(void)
+{
+	USART1_CommandRxStatus.TxDmaErrorCount++;
+	USART1_TxTail = USART1_TxHead;
+	USART1_TxActiveLength = 0U;
+	USART1_TxBusy = 0U;
+}
+
+void USART1_CommandRx_Service(void)
+{
+	if ((USART1_RxRestartPending != 0U) &&
+		(huart1.RxState == HAL_UART_STATE_READY) &&
+		((HAL_GetTick() - USART1_RxLastRestartTick) >= 1U))
+	{
+		(void)USART1_CommandRx_Start();
+	}
+}
+
+void USART1_CommandRx_Event(uint16_t Size)
+{
+	USART1_CommandRxStatus.RxEventCount++;
+	UART_ParaData(USART1_RxBuff, Size);
+
+	/* Normal-mode Receive-to-Idle has ended; arm it again immediately to
+	 * minimize the gap before the next command.  Service() retries failures. */
+	USART1_RxRestartPending = 1U;
+	(void)USART1_CommandRx_Start();
+}
+
+void USART1_CommandRx_Error(uint32_t ErrorCode)
+{
+	USART1_CommandRxStatus.ErrorCount++;
+	if ((ErrorCode & HAL_UART_ERROR_ORE) != 0U)
+	{
+		USART1_CommandRxStatus.OverrunCount++;
+	}
+	if ((ErrorCode & HAL_UART_ERROR_FE) != 0U)
+	{
+		USART1_CommandRxStatus.FrameErrorCount++;
+	}
+	if ((ErrorCode & HAL_UART_ERROR_NE) != 0U)
+	{
+		USART1_CommandRxStatus.NoiseErrorCount++;
+	}
+
+	/* Discard a possibly corrupted partial command.  HAL calls this callback
+	 * after aborting the DMA transfer; the main loop rearms reception. */
+	cmd_index = 0U;
+	memset(cmd_line, 0, sizeof(cmd_line));
+	USART1_RxRestartPending = 1U;
+}
+
 void USART_Send(uint8_t *Buff, uint32_t Size)
 {
-	HAL_UART_Transmit(&huart1, Buff, (uint16_t)Size, 100);
+	USART1_AsyncTx_Write(Buff, Size);
 }
 
 static void FPGA_Send_Cmd(uint8_t cmd, uint32_t data)
 {
 	uint8_t buf[7];
+
+	/* USART2 TX is temporarily reconfigured as the FPGA SPI chip select. */
+	if (huart2.gState == HAL_UART_STATE_RESET)
+	{
+		return;
+	}
 	
 	buf[0] = 0xA5;
 	buf[1] = cmd;

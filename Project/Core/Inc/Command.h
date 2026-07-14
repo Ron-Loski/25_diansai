@@ -6,6 +6,7 @@
 #include "usart.h"
 #include "arm_math.h"
 #include "My_Math.h"
+#include "filter_emulation.h"
 
 extern uint32_t FPGA_Freq;
 extern float32_t AMP_Step;

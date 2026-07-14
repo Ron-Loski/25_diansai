@@ -35,6 +35,7 @@
 #include "My_Math.h"
 #include "LMS.h"
 #include "Command.h"
+#include "filter_emulation.h"
 
 /* USER CODE END Includes */
 
@@ -48,7 +49,6 @@
 #define	Sample_Size		1024
 #define Half_size  		512
 #define Double_size  		2048
-#define USART1_Rx_DMA_Size	128
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -61,8 +61,6 @@ arm_cfft_instance_f32 cfft_handler_512;
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-uint8_t  USART1_RxBuff[USART1_Rx_DMA_Size];	//串口接收缓冲数组
-
 volatile uint8_t adc1_done = 0;	//ADC转换完成标志位
 volatile uint8_t adc2_done = 0;	//ADC2转换完成标志位
 static uint32_t Base1_CNT = 1;
@@ -128,6 +126,10 @@ int main(void)
   /* MPU Configuration--------------------------------------------------------*/
   MPU_Config();
 
+  /* Instruction cache accelerates the realtime IIR code without introducing
+   * DMA coherency requirements.  D-Cache intentionally remains disabled. */
+  SCB_EnableICache();
+
   /* MCU Configuration--------------------------------------------------------*/
 
   /* Reset of all peripherals, Initializes the Flash interface and the Systick. */
@@ -159,6 +161,7 @@ int main(void)
   MX_DAC1_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+	FilterEmulation_Init();
   arm_cfft_init_f32(&cfft_handler, Sample_Size);
   arm_cfft_init_f32(&cfft_handler_512, Sample_Size / 2);
   AD98331_Init();
@@ -169,8 +172,7 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  HAL_UARTEx_ReceiveToIdle_DMA(&huart1, USART1_RxBuff, USART1_Rx_DMA_Size);
-  __HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
+  USART1_CommandRx_Init();
   
 //  FPGA_Set_AmpPermille(200);
 //  uint8_t Type = Math_JudegeFilter();
@@ -178,8 +180,10 @@ int main(void)
 
   while (1)
   {
+	  USART1_CommandRx_Service();
 	  Command_Execute();
 	  Command_Study();
+	  FilterEmulation_Service();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -291,12 +295,55 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef* hadc)
 
 	if (hadc == &hadc1)
 	{
-		adc1_done = 1U;
+		if (FilterEmulation_IsRunning() != 0U)
+			FilterEmulation_ADC_Complete();
+		else
+			adc1_done = 1U;
 	}
 
 	if (hadc == &hadc2)
 	{
 		adc2_done = 1U;
+	}
+}
+
+void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef* hadc)
+{
+	if ((hadc == &hadc1) && (FilterEmulation_IsRunning() != 0U))
+	{
+		FilterEmulation_ADC_HalfComplete();
+	}
+}
+
+void HAL_ADC_ErrorCallback(ADC_HandleTypeDef* hadc)
+{
+	if (hadc == &hadc1)
+	{
+		FilterEmulation_ADC_Error();
+	}
+}
+
+void HAL_SPI_ErrorCallback(SPI_HandleTypeDef *hspi)
+{
+	if (hspi == &hspi2)
+	{
+		FilterEmulation_SPI_Error();
+	}
+}
+
+void HAL_SPI_TxHalfCpltCallback(SPI_HandleTypeDef *hspi)
+{
+	if (hspi == &hspi2)
+	{
+		FilterEmulation_SPI_HalfComplete();
+	}
+}
+
+void HAL_SPI_TxCpltCallback(SPI_HandleTypeDef *hspi)
+{
+	if (hspi == &hspi2)
+	{
+		FilterEmulation_SPI_Complete();
 	}
 }
 
@@ -308,16 +355,34 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
 	if (huart == &huart1)
 	{
-		UART_ParaData(USART1_RxBuff, Size);
-		
-		HAL_UARTEx_ReceiveToIdle_DMA(&huart1, USART1_RxBuff, USART1_Rx_DMA_Size);
-		__HAL_DMA_DISABLE_IT(huart1.hdmarx, DMA_IT_HT);
+		USART1_CommandRx_Event(Size);
+	}
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+	if (huart == &huart1)
+	{
+		if ((huart->ErrorCode & HAL_UART_ERROR_DMA) != 0U)
+		{
+			USART1_AsyncTx_Error();
+		}
+		USART1_CommandRx_Error(huart->ErrorCode);
+	}
+}
+
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+	if (huart == &huart1)
+	{
+		USART1_AsyncTx_Complete();
 	}
 }
 
 int fputc(int ch, FILE *f)
 {
-    HAL_UART_Transmit(&huart1, (uint8_t *)&ch, 1, 100);
+	uint8_t value = (uint8_t)ch;
+	USART1_AsyncTx_Write(&value, 1U);
     return ch;
 }
 /* USER CODE END 4 */

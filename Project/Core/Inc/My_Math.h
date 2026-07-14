@@ -89,11 +89,11 @@ typedef struct {
  *        - A1*y[n-1] - A2*y[n-2]
  */
 typedef struct {
-	float B0;
-	float B1;
-	float B2;
-	float A1;
-	float A2;
+	double B0;
+	double B1;
+	double B2;
+	double A1;
+	double A2;
 	float X1;                  /* 上一个输入样点，初始化为0。 */
 	float X2;                  /* 上上个输入样点，初始化为0。 */
 	float Y1;                  /* 上一个输出样点，初始化为0。 */

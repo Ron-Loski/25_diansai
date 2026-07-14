@@ -1103,19 +1103,19 @@ uint8_t Math_DiscretizeTransferModel(float SampleRateHz)
 		return 0U;
 	}
 
-	Filter_IIRModel.B0 = (float)(numerator0 / denominator0);
-	Filter_IIRModel.B1 = (float)(numerator1 / denominator0);
-	Filter_IIRModel.B2 = (float)(numerator2 / denominator0);
-	Filter_IIRModel.A1 = (float)(denominator1 / denominator0);
-	Filter_IIRModel.A2 = (float)(denominator2 / denominator0);
+	Filter_IIRModel.B0 = numerator0 / denominator0;
+	Filter_IIRModel.B1 = numerator1 / denominator0;
+	Filter_IIRModel.B2 = numerator2 / denominator0;
+	Filter_IIRModel.A1 = denominator1 / denominator0;
+	Filter_IIRModel.A2 = denominator2 / denominator0;
 	Filter_IIRModel.SampleRateHz = SampleRateHz;
 	Filter_IIRModel.PrewarpHz = (float)(characteristicRad /
 	                                         (double)FILTER_TWO_PI);
 
 	/* 二阶分母1+A1*z^-1+A2*z^-2的Jury稳定条件。 */
-	if (((1.0f + Filter_IIRModel.A1 + Filter_IIRModel.A2) <= 0.0f) ||
-	    ((1.0f - Filter_IIRModel.A1 + Filter_IIRModel.A2) <= 0.0f) ||
-	    ((1.0f - Filter_IIRModel.A2) <= 0.0f))
+	if (((1.0 + Filter_IIRModel.A1 + Filter_IIRModel.A2) <= 0.0) ||
+	    ((1.0 - Filter_IIRModel.A1 + Filter_IIRModel.A2) <= 0.0) ||
+	    ((1.0 - Filter_IIRModel.A2) <= 0.0))
 	{
 		memset(&Filter_IIRModel, 0, sizeof(Filter_IIRModel));
 		return 0U;

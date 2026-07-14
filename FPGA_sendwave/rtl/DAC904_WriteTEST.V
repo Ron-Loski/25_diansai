@@ -2,6 +2,8 @@ module DAC904_WriteTEST(
 	input clk,
 	input rstn,
 	input mcu_uart_rx,
+	input mcu_spi_sck,
+	input mcu_spi_mosi,
 
 	output clk_driver,
 	output [13:0]IO_data,
@@ -233,7 +235,42 @@ module DAC904_WriteTEST(
 		end
 	end
 
-	assign dacOutputData = wave_enable_dds ? dacAmpData : 14'd8192;
+	wire [13:0] stream_sample_dds;
+	wire stream_sample_valid_dds;
+	wire [13:0] stream_sample_interpolated;
+	wire stream_active_dds;
+	wire stream_fault_dds;
+	wire [15:0] spi_frame_error_count;
+	wire [15:0] spi_sequence_error_count;
+
+	// A8 is shared by the legacy UART receiver and SPI CS. UART traffic is
+	// present only while SCK is idle; real-time streaming holds A8 low.
+	SpiSampleBridge U4_SpiSampleBridge(
+		.rstn                 ( rstn ),
+		.spi_sck              ( mcu_spi_sck ),
+		.spi_cs_n             ( mcu_uart_rx ),
+		.spi_mosi             ( mcu_spi_mosi ),
+		.dds_clk              ( pll_165M ),
+		.stream_sample        ( stream_sample_dds ),
+		.stream_sample_valid  ( stream_sample_valid_dds ),
+		.stream_active        ( stream_active_dds ),
+		.stream_fault         ( stream_fault_dds ),
+		.frame_error_count    ( spi_frame_error_count ),
+		.sequence_error_count ( spi_sequence_error_count )
+		);
+
+	StreamLinearInterpolator U5_StreamLinearInterpolator(
+		.rstn        ( rstn ),
+		.clk         ( pll_165M ),
+		.stream_active( stream_active_dds ),
+		.sample_valid( stream_sample_valid_dds ),
+		.sample_in   ( stream_sample_dds ),
+		.sample_out  ( stream_sample_interpolated )
+		);
+
+	assign dacOutputData = stream_active_dds ?
+		(stream_fault_dds ? 14'd8192 : stream_sample_interpolated) :
+		(wave_enable_dds ? dacAmpData : 14'd8192);
 
 	DAC904_WriteModule U3_DAC904_WriteModule(
 		 .DAC_CLKneg( pll_165M ),

@@ -32,9 +32,24 @@ extern "C" {
 #include "Command.h"
 
 #define CMD_LINE_SIZE 64
+#define USART1_RX_DMA_SIZE 128U
+
+typedef struct
+{
+	volatile uint32_t RxEventCount;
+	volatile uint32_t LineCount;
+	volatile uint32_t ErrorCount;
+	volatile uint32_t OverrunCount;
+	volatile uint32_t FrameErrorCount;
+	volatile uint32_t NoiseErrorCount;
+	volatile uint32_t RestartFailureCount;
+	volatile uint32_t TxDmaErrorCount;
+	volatile uint32_t TxDroppedByteCount;
+} USART1_CommandRxStatus_t;
 
 extern char cmd_line[CMD_LINE_SIZE];
 extern uint16_t cmd_index;
+extern USART1_CommandRxStatus_t USART1_CommandRxStatus;
 /* USER CODE END Includes */
 
 extern UART_HandleTypeDef huart1;
@@ -51,6 +66,14 @@ void MX_USART2_UART_Init(void);
 
 /* USER CODE BEGIN Prototypes */
 void USART_Send(uint8_t *Buff, uint32_t Size);
+void USART1_AsyncTx_Init(void);
+void USART1_AsyncTx_Write(const uint8_t *Data, uint32_t Size);
+void USART1_AsyncTx_Complete(void);
+void USART1_AsyncTx_Error(void);
+void USART1_CommandRx_Init(void);
+void USART1_CommandRx_Service(void);
+void USART1_CommandRx_Event(uint16_t Size);
+void USART1_CommandRx_Error(uint32_t ErrorCode);
 void FPGA_Send_FreqWord(uint32_t word);
 void FPGA_Send_FreqHz(uint32_t hz);
 void FPGA_Set_AmpPermille(uint16_t permille);
@@ -79,7 +102,13 @@ typedef enum {
 	Base3,
 	Base4_StepPlus,
 	Base4_StepMinus,
-	Study_Button
+	Study_Button,
+	EmulateBypass,
+	EmulateIIR,
+	EmulateStop,
+	EmulateStatus,
+	EmulateSpiTest50k,
+	EmulateSpiTestDC
 }Commandtypdef;
 
 extern volatile Commandtypdef Command;

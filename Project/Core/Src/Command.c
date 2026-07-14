@@ -82,12 +82,80 @@ void Command_Judege(char *Line)
 	{
 		Command = Study_Button;
 	}
+	if (strcmp(Line, "EmulateBypass") == 0)
+	{
+		Command = EmulateBypass;
+	}
+	if (strcmp(Line, "EmulateIIR") == 0)
+	{
+		Command = EmulateIIR;
+	}
+	if (strcmp(Line, "EmulateStop") == 0)
+	{
+		Command = EmulateStop;
+	}
+	if (strcmp(Line, "EmulateStatus") == 0)
+	{
+		Command = EmulateStatus;
+	}
+	if (strcmp(Line, "EmulateSpiTest50k") == 0)
+	{
+		Command = EmulateSpiTest50k;
+	}
+	if (strcmp(Line, "EmulateSpiTestDC") == 0)
+	{
+		Command = EmulateSpiTestDC;
+	}
 }
 
 
 
 void Command_Execute(void)
 {
+	if (Command == EmulateBypass)
+	{
+		if (FilterEmulation_Start(FILTER_EMULATION_BYPASS) == HAL_OK)
+			printf("EMULATE_STARTED,BYPASS,Fs=1250000\r\n");
+		else
+			printf("EMULATE_ERROR,BYPASS_START_FAILED\r\n");
+		Command = 0;
+	}
+	if (Command == EmulateIIR)
+	{
+		if (FilterEmulation_Start(FILTER_EMULATION_IIR) == HAL_OK)
+			printf("EMULATE_STARTED,IIR,Fs=1250000\r\n");
+		else
+			printf("EMULATE_ERROR,MODEL_INVALID_OR_START_FAILED\r\n");
+		Command = 0;
+	}
+	if (Command == EmulateSpiTest50k)
+	{
+		if (FilterEmulation_Start(FILTER_EMULATION_SPI_TEST_50K) == HAL_OK)
+			printf("EMULATE_STARTED,SPI_TEST_50K,Fs=1250000,Fout=50000\r\n");
+		else
+			printf("EMULATE_ERROR,SPI_TEST_50K_START_FAILED\r\n");
+		Command = 0;
+	}
+	if (Command == EmulateSpiTestDC)
+	{
+		if (FilterEmulation_Start(FILTER_EMULATION_SPI_TEST_DC) == HAL_OK)
+			printf("EMULATE_STARTED,SPI_TEST_DC,Fs=1250000,Vout=1.0\r\n");
+		else
+			printf("EMULATE_ERROR,SPI_TEST_DC_START_FAILED\r\n");
+		Command = 0;
+	}
+	if (Command == EmulateStop)
+	{
+		FilterEmulation_Stop();
+		printf("EMULATE_STOPPED\r\n");
+		Command = 0;
+	}
+	if (Command == EmulateStatus)
+	{
+		FilterEmulation_PrintStatus();
+		Command = 0;
+	}
+
 	if (Command == Freq5Plus){
 		  FPGA_Freq += 5;
 		  if (FPGA_Freq <1000){
@@ -333,33 +401,20 @@ void Command_Base_4(void)
 
 void Command_Study(void)
 {
-	if (Command == Study_Button)
+    if (Command != Study_Button)
+    {
+        return;
+    }
+
+    FilterEmulation_Stop();
+    FilterType = Math_JudegeFilter();
+
+    for (uint16_t i = 0U; i < FILTER_DETECT_SAMPLE_SIZE; i++)
 	{
-		uint16_t i;
-
-		FilterType = Math_JudegeFilter();
-
-		/* 增益曲线打印暂时关闭。 */
-//		 for (i = 0U; i < FILTER_SWEEP_POINT_COUNT; i++)
-//		 {
-//		 	uint32_t frequencyHz = FILTER_SWEEP_START_HZ +
-//		 	                       (uint32_t)i * FILTER_SWEEP_STEP_HZ;
-//		 	printf("%lu,%f\r\n",
-//		 	       (unsigned long)frequencyHz,
-//		 	       (double)Filter_Gain[i]);
-//		 }
-
-		/*
-		 * 打印扫频最后一个频点的两路ADC原始采样数据。
-		 * 每行格式：ADC1输入原始码,ADC2输出原始码。
-		 */
-		for (i = 0U; i < FILTER_DETECT_SAMPLE_SIZE; i++)
-		{
-			printf("%u,%u\r\n",
-			       (unsigned int)Filter_ADC1Raw[i],
-			       (unsigned int)Filter_ADC2Raw[i]);
-		}
+		printf("%u,%u\r\n",
+			   (unsigned int)Filter_ADC1Raw[i],
+			   (unsigned int)Filter_ADC2Raw[i]);
 	}
-	
-	Command = 0;
+
+    Command = 0;
 }

@@ -2,39 +2,30 @@ module DAC904_WriteTEST(
 	input clk,
 	input rstn,
 	input mcu_uart_rx,
+	input mcu_spi_sck,
+	input mcu_spi_mosi,
 
-	output clk_driver,		// DAC时钟输出
-	output [13:0]IO_data,		// DAC数据输出
-	output dac_gnd			// DAC GND（恒输出0）
+	output clk_driver,
+	output [13:0]IO_data,
+	output dac_gnd
 	);
 
 	wire areset, pll165m_lockedPIN, pll_65M, pll_165M;
 	assign areset = ~rstn;
 
-	// 锁相环：输入时钟倍频产生 66MHz 和 165MHz
 	pll165m	U0_pll165m_inst (
 		.areset ( areset ),
 		.inclk0 ( clk ),
-		.c0 ( pll_65M ),			// 66MHz
-		.c1 ( pll_165M ),			// 165MHz
+		.c0 ( pll_65M ),
+		.c1 ( pll_165M ),
 		.locked ( pll165m_lockedPIN )
 		);
 
-	// ============================================================
-	// 在 "rom_14B_Sin.v" 中，取消注释其中一行 init_file 即可切换波形
-	// 改完后重新编译，下载到FPGA，用示波器可观察到DAC输出波形：
-	//
-	//   ROM_14B_SQU.mif    — 方波
-	//   ROM_14B_TRIANG.mif — 三角波
-	//   ROM_14B_SIN.mif    — 正弦波（当前选择）
-	//
-	// \rtl\ROM\ROM_14B_SIN\ 路径下的 MIF 文件存放自定义波形数据
-	// 也可根据需要自行编辑
-	// ============================================================
-
-	// DDS 频率控制字（165MSPS, 32位相位累加器）
-	// 选择其中一个赋值给 U1 的 PhaseStep，即可获得对应输出频率
+	// DDS frequency control words, Fs = 165MHz, 32-bit phase accumulator.
+	// PhaseStep = f_out / 165000000 * 2^32.
 	parameter freCtrlWord_1k   = 32'd26030;
+	parameter freCtrlWord_2k   = 32'd52060;
+	parameter freCtrlWord_2k5  = 32'd65075;
 	parameter freCtrlWord_100k = 32'd2603010;
 	parameter freCtrlWord_1M   = 32'd26030104;
 	parameter freCtrlWord_10M  = 32'd260301048;
@@ -66,6 +57,22 @@ module DAC904_WriteTEST(
 	reg [10:0] amp_scale_ctrl;
 	reg ctrl_update_toggle;
 
+	// Calibrated from the scope: scale 209 measured about 1.05Vpp.
+	// Scope-calibrated default: scale 204 gives about 1.00Vpp. The
+	// 147-code guard keeps the measured minimum near +20mV.
+	localparam [10:0] AMP_SCALE_MAX = 11'd476;
+	localparam [10:0] AMP_SCALE_DEFAULT = 11'd204;
+	localparam signed [17:0] UNIPOLAR_GUARD_CODE = 18'sd147;
+
+	// UART amplitude command remains normalized to 0..1024.
+	// Full command scale is calibrated to a maximum near 0V..2.40V.
+	wire [20:0] amp_scale_product;
+	wire [20:0] amp_scale_rounded;
+	wire [10:0] amp_scale_mapped;
+	assign amp_scale_product = uart_data[10:0] * AMP_SCALE_MAX;
+	assign amp_scale_rounded = amp_scale_product + 21'd512;
+	assign amp_scale_mapped = amp_scale_rounded[20:10];
+
 	always @(posedge clk or negedge rstn) begin
 		if (!rstn) begin
 			uart_frame_index <= 3'd0;
@@ -74,7 +81,7 @@ module DAC904_WriteTEST(
 			uart_xor <= 8'd0;
 			phase_step_ctrl <= freCtrlWord_100k;
 			wave_enable_ctrl <= 1'b1;
-			amp_scale_ctrl <= 11'd1024;
+			amp_scale_ctrl <= AMP_SCALE_DEFAULT;
 			ctrl_update_toggle <= 1'b0;
 		end
 		else if (uart_rx_done) begin
@@ -128,9 +135,9 @@ module DAC904_WriteTEST(
 						end
 						else if (uart_cmd == 8'h03) begin
 							if (uart_data > 32'd1024)
-								amp_scale_ctrl <= 11'd1024;
+								amp_scale_ctrl <= AMP_SCALE_MAX;
 							else
-								amp_scale_ctrl <= uart_data[10:0];
+								amp_scale_ctrl <= amp_scale_mapped;
 							ctrl_update_toggle <= ~ctrl_update_toggle;
 						end
 					end
@@ -148,16 +155,28 @@ module DAC904_WriteTEST(
 	reg [31:0] phase_step_dds;
 	reg wave_enable_dds;
 	reg [10:0] amp_scale_dds;
+	reg signed [17:0] unipolar_bias_dds;
 
 	always @(posedge pll_165M or negedge rstn) begin
 		if (!rstn) begin
 			ctrl_update_sync <= 3'd0;
 			phase_step_dds <= freCtrlWord_100k;
 			wave_enable_dds <= 1'b1;
-			amp_scale_dds <= 11'd1024;
+			amp_scale_dds <= AMP_SCALE_DEFAULT;
+			unipolar_bias_dds <= 18'sd8192
+				+ 18'sd1632
+				+ UNIPOLAR_GUARD_CODE;
 		end
 		else begin
 			ctrl_update_sync <= {ctrl_update_sync[1:0], ctrl_update_toggle};
+			// Precompute the DC bias in the DDS clock domain. It follows an
+			// amplitude update by one clock and stays out of the sample datapath.
+			if (amp_scale_dds == 11'd0)
+				unipolar_bias_dds <= 18'sd8192;
+			else
+				unipolar_bias_dds <= 18'sd8192
+					+ $signed({4'd0, amp_scale_dds, 3'b000})
+					+ UNIPOLAR_GUARD_CODE;
 			if (ctrl_update_sync[2] ^ ctrl_update_sync[1]) begin
 				phase_step_dds <= phase_step_ctrl;
 				wave_enable_dds <= wave_enable_ctrl;
@@ -166,15 +185,9 @@ module DAC904_WriteTEST(
 		end
 	end
 
-	wire [13:0]romAddr;
+	wire [13:0] romAddr;
+	wire [13:0] dacData;
 
-	// PhaseAccumulator: DDS 相位累加器
-	//   CLK       — 输入，时钟 (165MHz)
-	//   RSTn      — 输入，复位（低有效）
-	//   PhaseStep — 输入，频率控制字
-	//   MemAddr   — 输出，ROM 地址
-	//   公式：PhaseStep = 输出频率 / 165M * (2^32)
-	//   例如：1MHz → 1000000 / 165000000 * (2^32) ≈ 26030104
 	PhaseAccumulator U1_PhaseAccumulator(
 	   .CLK      ( pll_165M ),
 	   .RSTn     ( rstn ),
@@ -182,12 +195,6 @@ module DAC904_WriteTEST(
 	   .MemAddr  ( romAddr )
 	);
 
-	wire[13:0] dacData;
-
-	// rom_14B_Sin: 波形查找表 ROM
-	//   address — 输入，ROM 读地址
-	//   clock   — 输入，时钟
-	//   q       — 输出，波形采样值
 	rom_14B_Sin	U2_rom_14B_Sin(
 		.address ( romAddr ),
 		.clock   ( pll_165M ),
@@ -196,50 +203,75 @@ module DAC904_WriteTEST(
 
 	assign clk_driver = pll_165M;
 	assign dac_gnd = 1'b0;
-	wire [13:0]w_IO_Data;
-	wire [13:0]dacOutputData;
-	reg signed [14:0] dacCenteredReg;
-	reg signed [26:0] dacMultReg;
-	reg signed [16:0] dacScaledReg;
-	reg signed [16:0] dacSumReg;
+
+	wire [13:0] dacOutputData;
+	reg signed [14:0] dac_centered_reg;
+	reg signed [26:0] dac_mult_reg;
+	reg signed [16:0] dac_scaled_reg;
+	reg signed [17:0] dac_offset_reg;
 	reg [13:0] dacAmpData;
 
 	always @(posedge pll_165M or negedge rstn) begin
 		if (!rstn) begin
-			dacCenteredReg <= 15'sd0;
-			dacMultReg <= 27'sd0;
-			dacScaledReg <= 17'sd0;
-			dacSumReg <= 17'sd8192;
+			dac_centered_reg <= 15'sd0;
+			dac_mult_reg <= 27'sd0;
+			dac_scaled_reg <= 17'sd0;
+			dac_offset_reg <= 18'sd8192;
 			dacAmpData <= 14'd8192;
 		end
 		else begin
-			dacCenteredReg <= $signed({1'b0, dacData}) - 15'sd8192;
-			dacMultReg <= dacCenteredReg * $signed({1'b0, amp_scale_dds});
-			dacScaledReg <= dacMultReg[26:10];
+			dac_centered_reg <= $signed({1'b0, dacData}) - 15'sd8192;
+			dac_mult_reg <= dac_centered_reg * $signed({1'b0, amp_scale_dds});
+			dac_scaled_reg <= dac_mult_reg[26:10];
+			dac_offset_reg <= $signed({dac_scaled_reg[16], dac_scaled_reg})
+				+ unipolar_bias_dds;
 
-			if (dacScaledReg > 17'sd8191)
-				dacSumReg <= 17'sd16383;
-			else if (dacScaledReg < -17'sd8192)
-				dacSumReg <= 17'sd0;
-			else
-				dacSumReg <= dacScaledReg + 17'sd8192;
-
-			if (dacSumReg > 17'sd16383)
+			if (dac_offset_reg > 18'sd16383)
 				dacAmpData <= 14'd16383;
-			else if (dacSumReg < 17'sd0)
+			else if (dac_offset_reg < 18'sd0)
 				dacAmpData <= 14'd0;
 			else
-				dacAmpData <= dacSumReg[13:0];
+				dacAmpData <= dac_offset_reg[13:0];
 		end
 	end
 
-	assign dacOutputData = wave_enable_dds ? dacAmpData : 14'd8192;
+	wire [13:0] stream_sample_dds;
+	wire stream_sample_valid_dds;
+	wire [13:0] stream_sample_interpolated;
+	wire stream_active_dds;
+	wire stream_fault_dds;
+	wire [15:0] spi_frame_error_count;
+	wire [15:0] spi_sequence_error_count;
 
-	// DAC904_WriteModule: 数据锁存后输出到 DAC904 管脚
-	//   DAC_CLKneg — 输入，时钟（下降沿）
-	//   RSTn       — 输入，复位（低有效）
-	//   inputdata  — 输入，波形采样值
-	//   outputData — 输出，接 DAC904 数据管脚
+	// A8 is shared by the legacy UART receiver and SPI CS. UART traffic is
+	// present only while SCK is idle; real-time streaming holds A8 low.
+	SpiSampleBridge U4_SpiSampleBridge(
+		.rstn                 ( rstn ),
+		.spi_sck              ( mcu_spi_sck ),
+		.spi_cs_n             ( mcu_uart_rx ),
+		.spi_mosi             ( mcu_spi_mosi ),
+		.dds_clk              ( pll_165M ),
+		.stream_sample        ( stream_sample_dds ),
+		.stream_sample_valid  ( stream_sample_valid_dds ),
+		.stream_active        ( stream_active_dds ),
+		.stream_fault         ( stream_fault_dds ),
+		.frame_error_count    ( spi_frame_error_count ),
+		.sequence_error_count ( spi_sequence_error_count )
+		);
+
+	StreamLinearInterpolator U5_StreamLinearInterpolator(
+		.rstn        ( rstn ),
+		.clk         ( pll_165M ),
+		.stream_active( stream_active_dds ),
+		.sample_valid( stream_sample_valid_dds ),
+		.sample_in   ( stream_sample_dds ),
+		.sample_out  ( stream_sample_interpolated )
+		);
+
+	assign dacOutputData = stream_active_dds ?
+		(stream_fault_dds ? 14'd8192 : stream_sample_interpolated) :
+		(wave_enable_dds ? dacAmpData : 14'd8192);
+
 	DAC904_WriteModule U3_DAC904_WriteModule(
 		 .DAC_CLKneg( pll_165M ),
 		 .RSTn      ( rstn ),

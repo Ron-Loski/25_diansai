@@ -1,7 +1,9 @@
 <?xml version="1.0" ?>
 <LOG_ROOT>
 	<PROJECT NAME="DAC904_HighSpeedDAC">
-		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|lpm_mult:Mult0" CBX_FILE_NAME="mult_16t.tdf"/>
+		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|lpm_mult:Mult0|multcore:mult_core|mpar_add:padder|lpm_add_sub:adder[0]" CBX_FILE_NAME="add_sub_mgh.tdf"/>
+		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|lpm_mult:Mult0|multcore:mult_core|mpar_add:padder|mpar_add:sub_par_add|lpm_add_sub:adder[0]" CBX_FILE_NAME="add_sub_qgh.tdf"/>
+		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|lpm_mult:Mult1" CBX_FILE_NAME="mult_16t.tdf"/>
 		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|pll165m:U0_pll165m_inst|altpll:altpll_component" CBX_FILE_NAME="pll165m_altpll.v"/>
 		<CBX_INST_ENTRY INSTANCE_NAME="|DAC904_WriteTEST|rom_14B_Sin:U2_rom_14B_Sin|altsyncram:altsyncram_component" CBX_FILE_NAME="altsyncram_vhb1.tdf"/>
 	</PROJECT>

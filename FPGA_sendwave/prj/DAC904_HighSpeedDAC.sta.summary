@@ -3,11 +3,15 @@ TimeQuest Timing Analyzer Summary
 ------------------------------------------------------------
 
 Type  : Slow 1200mV 85C Model Setup 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -2.449
-TNS   : -2.449
+Slack : 0.697
+TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Setup 'clk_50m'
 Slack : 1.201
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Setup 'mcu_spi_sck'
+Slack : 21.518
 TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Hold 'clk_50m'
@@ -15,12 +19,16 @@ Slack : 0.437
 TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Hold 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 0.481
+Slack : 0.451
+TNS   : 0.000
+
+Type  : Slow 1200mV 85C Model Hold 'mcu_spi_sck'
+Slack : 0.480
 TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Recovery 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -12.493
-TNS   : -2048.304
+Slack : -12.478
+TNS   : -3115.746
 
 Type  : Slow 1200mV 85C Model Recovery 'clk_50m'
 Slack : 9.202
@@ -31,7 +39,7 @@ Slack : 1.931
 TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Removal 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 3.674
+Slack : 3.642
 TNS   : 0.000
 
 Type  : Slow 1200mV 85C Model Minimum Pulse Width 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
@@ -42,36 +50,48 @@ Type  : Slow 1200mV 85C Model Minimum Pulse Width 'clk_50m'
 Slack : 9.719
 TNS   : 0.000
 
+Type  : Slow 1200mV 85C Model Minimum Pulse Width 'mcu_spi_sck'
+Slack : 26.430
+TNS   : 0.000
+
 Type  : Slow 1200mV 0C Model Setup 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -2.054
-TNS   : -2.054
+Slack : 0.833
+TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Setup 'clk_50m'
 Slack : 1.065
 TNS   : 0.000
 
-Type  : Slow 1200mV 0C Model Hold 'clk_50m'
-Slack : 0.401
+Type  : Slow 1200mV 0C Model Setup 'mcu_spi_sck'
+Slack : 21.544
 TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Hold 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 0.450
+Slack : 0.400
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Hold 'clk_50m'
+Slack : 0.400
+TNS   : 0.000
+
+Type  : Slow 1200mV 0C Model Hold 'mcu_spi_sck'
+Slack : 0.432
 TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Recovery 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -12.107
-TNS   : -1983.694
+Slack : -12.092
+TNS   : -3016.930
 
 Type  : Slow 1200mV 0C Model Recovery 'clk_50m'
 Slack : 9.246
 TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Removal 'clk_50m'
-Slack : 1.935
+Slack : 1.934
 TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Removal 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 3.433
+Slack : 3.384
 TNS   : 0.000
 
 Type  : Slow 1200mV 0C Model Minimum Pulse Width 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
@@ -82,16 +102,28 @@ Type  : Slow 1200mV 0C Model Minimum Pulse Width 'clk_50m'
 Slack : 9.745
 TNS   : 0.000
 
-Type  : Fast 1200mV 0C Model Setup 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -0.903
-TNS   : -0.903
+Type  : Slow 1200mV 0C Model Minimum Pulse Width 'mcu_spi_sck'
+Slack : 26.404
+TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Setup 'clk_50m'
 Slack : 0.177
 TNS   : 0.000
 
+Type  : Fast 1200mV 0C Model Setup 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
+Slack : 2.077
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Setup 'mcu_spi_sck'
+Slack : 22.794
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Hold 'mcu_spi_sck'
+Slack : 0.181
+TNS   : 0.000
+
 Type  : Fast 1200mV 0C Model Hold 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 0.185
+Slack : 0.186
 TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Hold 'clk_50m'
@@ -99,8 +131,8 @@ Slack : 0.186
 TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Recovery 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : -11.278
-TNS   : -1869.508
+Slack : -11.273
+TNS   : -2844.680
 
 Type  : Fast 1200mV 0C Model Recovery 'clk_50m'
 Slack : 9.291
@@ -111,7 +143,7 @@ Slack : 1.970
 TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Removal 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
-Slack : 2.822
+Slack : 2.819
 TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Minimum Pulse Width 'U0_pll165m_inst|altpll_component|auto_generated|pll1|clk[1]'
@@ -120,6 +152,10 @@ TNS   : 0.000
 
 Type  : Fast 1200mV 0C Model Minimum Pulse Width 'clk_50m'
 Slack : 9.416
+TNS   : 0.000
+
+Type  : Fast 1200mV 0C Model Minimum Pulse Width 'mcu_spi_sck'
+Slack : 25.854
 TNS   : 0.000
 
 ------------------------------------------------------------

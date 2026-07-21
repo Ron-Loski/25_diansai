@@ -1,8 +1,9 @@
 --cpu Cortex-M7.fp.dp
 "project\startup_stm32h743xx.o"
 "project\my_math.o"
+"project\filter_emulation.o"
 "project\ad9833.o"
-"project\lms.o"
+"project\command.o"
 "project\main.o"
 "project\gpio.o"
 "project\adc.o"
@@ -13,7 +14,6 @@
 "project\usart.o"
 "project\stm32h7xx_it.o"
 "project\stm32h7xx_hal_msp.o"
-"project\pid.o"
 "project\stm32h7xx_hal_adc.o"
 "project\stm32h7xx_hal_adc_ex.o"
 "project\stm32h7xx_hal_rcc.o"
@@ -70,7 +70,7 @@
 "project\transformfunctions.o"
 "project\transformfunctionsf16.o"
 "project\windowfunctions.o"
---strict --scatter "Project\Project.sct"
+--strict --scatter "Project_stage1.sct"
 --summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols
 --info sizes --info totals --info unused --info veneers
 --list "Project.map" -o Project\Project.axf

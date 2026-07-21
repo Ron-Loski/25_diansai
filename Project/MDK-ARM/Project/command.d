@@ -1,4 +1,4 @@
-project/lms.o: ..\Core\Src\LMS.c ..\Core\Inc\LMS.h \
+project/command.o: ..\Core\Src\Command.c ..\Core\Inc\Command.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal.h \
   ..\Core\Inc\stm32h7xx_hal_conf.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal_rcc.h \
@@ -34,7 +34,8 @@ project/lms.o: ..\Core\Src\LMS.c ..\Core\Inc\LMS.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal_tim_ex.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal_uart.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal_uart_ex.h \
-  ..\Core\Inc\tim.h ..\Core\Inc\main.h ..\Core\Inc\adc.h \
-  ..\Core\Inc\AD9833.h ..\Core\Inc\spi.h ..\Core\Inc\My_Math.h \
+  ..\Core\Inc\usart.h ..\Core\Inc\main.h \
   ..\Middlewares\ST\ARM\DSP\Inc\arm_math.h \
-  ..\Drivers\CMSIS\Include\cmsis_compiler.h ..\Core\Inc\usart.h
+  ..\Drivers\CMSIS\Include\cmsis_compiler.h ..\Core\Inc\My_Math.h \
+  ..\Core\Inc\AD9833.h ..\Core\Inc\spi.h ..\Core\Inc\tim.h \
+  ..\Core\Inc\adc.h ..\Core\Inc\LMS.h ..\Core\Inc\filter_emulation.h

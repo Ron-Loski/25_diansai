@@ -36,6 +36,8 @@ extern SPI_HandleTypeDef hspi2;
 
 extern SPI_HandleTypeDef hspi3;
 
+extern DMA_HandleTypeDef hdma_spi2_tx;
+
 /* USER CODE BEGIN Private defines */
 
 /* USER CODE END Private defines */
@@ -44,6 +46,8 @@ void MX_SPI2_Init(void);
 void MX_SPI3_Init(void);
 
 /* USER CODE BEGIN Prototypes */
+HAL_StatusTypeDef SPI2_ConfigureStreamMode(void);
+HAL_StatusTypeDef SPI2_ConfigureCommandMode(void);
 
 /* USER CODE END Prototypes */
 

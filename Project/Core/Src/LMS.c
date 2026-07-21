@@ -292,7 +292,8 @@ FilterType_t Filter_Learn(void)
 
 		for (uint16_t i = 1; i < SampleSize / 2; i ++)
 		{
-			printf("%f,%f\r\n", ADC1_FFTOUT[i], ADC2_FFTOUT[i]);
+			/* 调试FFT数据打印已关闭，避免干扰滤波器增益曲线输出。 */
+			// printf("%f,%f\r\n", ADC1_FFTOUT[i], ADC2_FFTOUT[i]);
 		}
 		
 //		ADC1_Amp[i - 1] = Math_GetFreqAmp(ADC1_FFTOUT, SampleSize);

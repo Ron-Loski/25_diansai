@@ -36,6 +36,7 @@ project/main.o: ..\Core\Src\main.c ..\Core\Inc\main.h \
   ..\Drivers\STM32H7xx_HAL_Driver\Inc\stm32h7xx_hal_uart_ex.h \
   ..\Core\Inc\adc.h ..\Core\Inc\dac.h ..\Core\Inc\dma.h \
   ..\Core\Inc\spi.h ..\Core\Inc\tim.h ..\Core\Inc\usart.h \
-  ..\Core\Inc\gpio.h ..\Middlewares\ST\ARM\DSP\Inc\arm_math.h \
-  ..\Drivers\CMSIS\Include\cmsis_compiler.h ..\Core\Inc\AD9833.h \
-  ..\Core\Inc\My_Math.h ..\Core\Inc\LMS.h ..\Core\Inc\PID.h
+  ..\Core\Inc\Command.h ..\Middlewares\ST\ARM\DSP\Inc\arm_math.h \
+  ..\Drivers\CMSIS\Include\cmsis_compiler.h ..\Core\Inc\My_Math.h \
+  ..\Core\Inc\AD9833.h ..\Core\Inc\LMS.h ..\Core\Inc\filter_emulation.h \
+  ..\Core\Inc\gpio.h
